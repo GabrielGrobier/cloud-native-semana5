@@ -28,9 +28,8 @@ jobs:
       - name: Build with Maven
         run: mvn -B package -DskipTests --file pom.xml
 
-      - name: Build Docker image
-        run: |
-          docker build -t $IMAGE_NAME .
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
@@ -38,10 +37,11 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Push Docker image
-        run: docker push $IMAGE_NAME
+      - name: Build and push multi-platform image
+        run: |
+          docker buildx build --platform linux/amd64,linux/arm64 -t $IMAGE_NAME --push .
 
-      - name: Generate application.yml for deployment
+      - name: Generate deployment files
         run: |
           cat > application.yml <<'EOL'
           aws:
@@ -64,7 +64,18 @@ jobs:
                 exposure:
                   include: "health"
           EOL
+          cat > .env <<'EOL'
+          IMAGE_NAME=${IMAGE_NAME}
+          AWS_REGION=${AWS_REGION}
+          AWS_S3_BUCKET_NAME=${AWS_S3_BUCKET_NAME}
+          AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+          AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+          AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN}
+          SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI}
+          SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCE=${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCE}
+          EOL
         env:
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
           AWS_REGION: ${{ secrets.AWS_REGION }}
           AWS_S3_BUCKET_NAME: ${{ secrets.AWS_S3_BUCKET_NAME }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -80,7 +91,7 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           port: ${{ secrets.EC2_PORT }}
-          source: "docker-compose.yml,application.yml"
+          source: "docker-compose.yml,application.yml,.env"
           target: /home/${{ secrets.EC2_USER }}/idass-s3-project
 
       - name: Deploy on EC2 via SSH
@@ -94,14 +105,9 @@ jobs:
             set -e
             mkdir -p /home/${{ secrets.EC2_USER }}/idass-s3-project
             cd /home/${{ secrets.EC2_USER }}/idass-s3-project
-            export IMAGE_NAME=${{ env.IMAGE_NAME }}
-            export AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }}
-            export AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }}
-            export AWS_SESSION_TOKEN=${{ secrets.AWS_SESSION_TOKEN }}
-            export AWS_REGION=${{ secrets.AWS_REGION }}
-            export AWS_S3_BUCKET_NAME=${{ secrets.AWS_S3_BUCKET_NAME }}
-            export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${{ secrets.ISSUER_URI }}
-            export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCE=${{ secrets.AUDIENCE }}
+            set -o allexport
+            source .env
+            set +o allexport
             docker pull $IMAGE_NAME
             docker compose down || true
             docker compose up -d
