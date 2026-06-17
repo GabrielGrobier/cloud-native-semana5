@@ -64,7 +64,7 @@ jobs:
                 exposure:
                   include: "health"
           EOL
-          cat > .env <<'EOL'
+          cat > .env <<EOL
           IMAGE_NAME=${IMAGE_NAME}
           AWS_REGION=${AWS_REGION}
           AWS_S3_BUCKET_NAME=${AWS_S3_BUCKET_NAME}
