@@ -181,9 +181,10 @@ en tu repositorio de GitHub:
 - `ISSUER_URI` y `AUDIENCE`: valores del issuer y audiencia proporcionados
   por tu IDaaS. Estos se insertan en `application.yml` para la validación
   de JWT【486073495013005†L292-L299】.
-- `EC2_HOST`, `EC2_USER`, `EC2_PORT`, `EC2_SSH_KEY` y
-  `EC2_TARGET_DIR`: datos de conexión a la instancia EC2 y directorio de
-  destino para los archivos.
+- `EC2_HOST`, `EC2_USER`, `EC2_PORT` y `EC2_SSH_KEY`: datos de conexión a la instancia EC2.
+
+La ruta de despliegue remota está fijada a `/home/idass-s3-project`, por lo que
+no se requiere un secreto adicional para el directorio de destino.
 
 ## Relación con la guía de aprendizaje
 

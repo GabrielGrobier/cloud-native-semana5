@@ -81,7 +81,7 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           port: ${{ secrets.EC2_PORT }}
           source: "docker-compose.yml,application.yml"
-          target: ${{ secrets.EC2_TARGET_DIR }}
+          target: ~/idass-s3-project
 
       - name: Deploy on EC2 via SSH
         uses: appleboy/ssh-action@v0.1.8
@@ -92,7 +92,8 @@ jobs:
           port: ${{ secrets.EC2_PORT }}
           script: |
             set -e
-            cd ${{ secrets.EC2_TARGET_DIR }}
+            mkdir -p ~/idass-s3-project
+            cd ~/idass-s3-project
             export IMAGE_NAME=${{ env.IMAGE_NAME }}
             docker pull $IMAGE_NAME
             docker compose down || true
